@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useRef } from 'react';
-import { Send, MessageSquare, BookOpen, X, ChevronRight } from 'lucide-react';
+import { Send, MessageSquare, BookOpen, X, ChevronRight, Sparkles, AlertTriangle } from 'lucide-react';
 
 export default function ChatWindow({ activeDoc, chatHistory, onSendMessage, loading }) {
   const [input, setInput] = useState('');
@@ -12,6 +12,7 @@ export default function ChatWindow({ activeDoc, chatHistory, onSendMessage, load
     setInput('');
   };
 
+  // Auto-scroll to the latest message whenever history or loading changes
   useEffect(() => {
     messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
   }, [chatHistory, loading]);
@@ -20,10 +21,19 @@ export default function ChatWindow({ activeDoc, chatHistory, onSendMessage, load
     <div className="glass-panel chat-section">
       {/* Chat Header */}
       <div className="chat-header">
-        <div className={activeDoc ? 'chat-header-dot' : 'chat-header-dot'} style={{ backgroundColor: activeDoc ? 'var(--success)' : 'var(--text-muted)' }}></div>
+        <div
+          className="chat-header-dot"
+          style={{ backgroundColor: activeDoc ? 'var(--success)' : 'var(--text-muted)' }}
+        />
         <span className="chat-header-title">
           {activeDoc ? `Chatting: ${activeDoc.filename}` : 'Interactive Document Chat'}
         </span>
+        {activeDoc && chatHistory.length > 0 && (
+          <span style={{ marginLeft: 'auto', fontSize: '11px', color: 'var(--text-muted)', display: 'flex', alignItems: 'center', gap: '4px' }}>
+            <Sparkles size={11} style={{ color: 'var(--accent-primary)' }} />
+            {Math.floor(chatHistory.length / 2)} turn{Math.floor(chatHistory.length / 2) !== 1 ? 's' : ''} remembered
+          </span>
+        )}
       </div>
 
       {/* Messages */}
@@ -33,7 +43,7 @@ export default function ChatWindow({ activeDoc, chatHistory, onSendMessage, load
             <MessageSquare className="empty-chat-icon" size={48} />
             <h3 className="empty-chat-title">Analyze Documents Instantly</h3>
             <p className="empty-chat-desc">
-              Upload a scientific paper, business report, or textbook on the left. Once parsed, ask questions and receive answers cited from the source text.
+              Upload a research paper, report, or textbook on the left. Once parsed, ask any question and receive precise answers with page citations — and follow-up questions remember what was already discussed.
             </p>
           </div>
         ) : (
@@ -41,23 +51,27 @@ export default function ChatWindow({ activeDoc, chatHistory, onSendMessage, load
             <MessageItem key={index} message={msg} />
           ))
         )}
-        
+
+        {/* Thinking / Loading indicator */}
         {loading && (
           <div className="message-row bot">
-            <div className="message-bubble" style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+            <div className="message-bubble thinking-bubble">
               <div className="typing-indicator">
-                <div className="typing-dot"></div>
-                <div className="typing-dot"></div>
-                <div className="typing-dot"></div>
+                <div className="typing-dot" />
+                <div className="typing-dot" />
+                <div className="typing-dot" />
               </div>
-              <span style={{ color: 'var(--text-secondary)', fontSize: '13px' }}>Reading document...</span>
+              <span className="thinking-label">
+                <Sparkles size={12} style={{ color: 'var(--accent-primary)' }} />
+                ResearchLens is thinking...
+              </span>
             </div>
           </div>
         )}
         <div ref={messagesEndRef} />
       </div>
 
-      {/* Input */}
+      {/* Input Bar */}
       <div className="chat-input-container">
         <form onSubmit={handleSubmit} className="chat-form">
           <input
@@ -66,15 +80,15 @@ export default function ChatWindow({ activeDoc, chatHistory, onSendMessage, load
             value={input}
             onChange={(e) => setInput(e.target.value)}
             placeholder={
-              !activeDoc 
-                ? "Upload a document to begin chatting..." 
-                : "Ask something about the document..."
+              !activeDoc
+                ? 'Upload a document to begin chatting...'
+                : 'Ask something about the document...'
             }
             disabled={!activeDoc || loading}
           />
-          <button 
-            type="submit" 
-            className="btn-send" 
+          <button
+            type="submit"
+            className="btn-send"
             disabled={!activeDoc || loading || !input.trim()}
           >
             <Send size={18} />
@@ -85,33 +99,33 @@ export default function ChatWindow({ activeDoc, chatHistory, onSendMessage, load
   );
 }
 
-// Sub-component for individual message items to manage local state (e.g. active citation popover)
+// ─── MessageItem ─────────────────────────────────────────────────────────────
+// Renders a single chat bubble. Handles citation tag injection and
+// source snippet popovers. Error messages get a distinct red styling.
+
 function MessageItem({ message }) {
   const isUser = message.sender === 'user';
+  const isError = !isUser && message.isError === true;
   const [selectedCitation, setSelectedCitation] = useState(null);
 
-  // Helper to parse text and inject citation nodes
+  // Parse text and replace [N] markers with interactive citation badge spans
   const renderMessageText = (text, citations) => {
     if (!text) return null;
-    
-    // Split the text by brackets enclosing digits e.g. [1], [2]
     const parts = text.split(/(\[\d+\])/g);
-    
     return parts.map((part, idx) => {
       const match = part.match(/^\[(\d+)\]$/);
       if (match) {
         const citationId = parseInt(match[1], 10);
-        const citation = citations?.find(c => c.id === citationId);
-        
+        const citation = citations?.find((c) => c.id === citationId);
         if (citation) {
           return (
             <span
               key={idx}
               className="citation-tag"
-              onClick={() => setSelectedCitation(
-                selectedCitation?.id === citation.id ? null : citation
-              )}
-              title={`Source page ${citation.page}`}
+              onClick={() =>
+                setSelectedCitation(selectedCitation?.id === citation.id ? null : citation)
+              }
+              title={`Source — Page ${citation.page}`}
             >
               {citationId}
             </span>
@@ -124,13 +138,24 @@ function MessageItem({ message }) {
 
   return (
     <div className={`message-row ${isUser ? 'user' : 'bot'}`}>
-      <div className="message-bubble">
+      <div className={`message-bubble${isError ? ' error-bubble' : ''}`}>
+        {/* Error icon row */}
+        {isError && (
+          <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '8px', color: 'var(--error)', fontSize: '13px', fontWeight: 600 }}>
+            <AlertTriangle size={15} />
+            <span>Error</span>
+          </div>
+        )}
+
+        {/* Message text with optional inline citations */}
         <div className="message-text">
-          {isUser ? message.text : renderMessageText(message.text, message.citations)}
+          {isUser
+            ? message.text
+            : renderMessageText(message.text, message.citations)}
         </div>
 
-        {/* Citations Footer for Bot Messages */}
-        {!isUser && message.citations && message.citations.length > 0 && (
+        {/* Sources footer — only on non-error bot messages with citations */}
+        {!isUser && !isError && message.citations && message.citations.length > 0 && (
           <div className="sources-section">
             <div className="sources-title">
               <BookOpen size={12} />
@@ -141,9 +166,9 @@ function MessageItem({ message }) {
                 <button
                   key={cit.id}
                   className={`source-badge ${selectedCitation?.id === cit.id ? 'highlighted' : ''}`}
-                  onClick={() => setSelectedCitation(
-                    selectedCitation?.id === cit.id ? null : cit
-                  )}
+                  onClick={() =>
+                    setSelectedCitation(selectedCitation?.id === cit.id ? null : cit)
+                  }
                 >
                   <ChevronRight size={10} />
                   <span>[{cit.id}] Page {cit.page}</span>
@@ -153,7 +178,7 @@ function MessageItem({ message }) {
           </div>
         )}
 
-        {/* Inline Popover for Source Content */}
+        {/* Inline source snippet popover */}
         {!isUser && selectedCitation && (
           <div className="source-snippet-popover">
             <div className="source-snippet-header">

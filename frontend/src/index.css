@@ -406,6 +406,32 @@ body {
   border-bottom-left-radius: 2px;
 }
 
+/* Error message bubble — red tint */
+.error-bubble {
+  background: rgba(239, 68, 68, 0.08) !important;
+  border: 1px solid rgba(239, 68, 68, 0.25) !important;
+  color: var(--text-primary);
+}
+
+/* Thinking / loading bubble */
+.thinking-bubble {
+  background: rgba(139, 92, 246, 0.08);
+  border: 1px solid rgba(139, 92, 246, 0.2);
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 12px 16px;
+}
+
+.thinking-label {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--text-secondary);
+  font-size: 13px;
+  font-style: italic;
+}
+
 .message-text p {
   margin-bottom: 12px;
 }

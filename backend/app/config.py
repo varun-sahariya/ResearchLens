@@ -10,9 +10,9 @@ load_dotenv()
 class Settings(BaseSettings):
     GEMINI_API_KEY: str = Field(default="", validation_alias="GEMINI_API_KEY")
     STORAGE_DIR: str = Field(default="storage", validation_alias="STORAGE_DIR")
-    CORS_ORIGINS: List[str] = ["*"]
+    CORS_ORIGINS: List[str] = Field(default=["*"], validation_alias="CORS_ORIGINS")
     EMBEDDING_MODEL: str = "models/gemini-embedding-001"
-    CHAT_MODEL: str = "models/gemini-2.5-flash"
+    CHAT_MODEL: str = "gemini-3.6-flash"
     CHUNK_SIZE: int = 1000
     CHUNK_OVERLAP: int = 200
 
